@@ -1,0 +1,328 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>DriftSense Rush – flying supercar game</title>
+<meta name="claude:search" content="A top-down driving game where you pilot a supercar that can also fly. Pick a highway, mountain road or two-lane country road, set the weather and time of day, type a destination, then dodge traffic, rocks and birds to arrive. Like an endless runner or arcade racer, with an optional self-steering autopilot.">
+<style>
+:root{--bg:#eef2e6;--ink:#12332c;--card:#dfe7d2;--line:#b9c4a8;--hot:#b4691f;--mint:#1f6b57;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e2621;--ink:#e3ecd8;--card:#143229;--line:#2b4a3f;--hot:#e39a4d;--mint:#6fcfae}}
+:root[data-theme="dark"]{--bg:#0e2621;--ink:#e3ecd8;--card:#143229;--line:#2b4a3f;--hot:#e39a4d;--mint:#6fcfae}
+*{box-sizing:border-box}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 16px/1.5 "Bricolage Grotesque",system-ui,sans-serif}
+.wrap{max-width:1000px;margin:0 auto;padding:24px 18px 40px}
+h1{font-size:clamp(34px,7vw,60px);line-height:1;margin:0 0 8px;font-weight:800;letter-spacing:-.03em}
+h1 span{color:var(--hot)}
+.sub{max-width:62ch;margin:0 0 20px}
+.layout{display:grid;grid-template-columns:300px minmax(0,1fr);gap:24px;align-items:start}
+.panel{background:var(--card);border-radius:14px;padding:16px}
+.panel h2{font-size:13px;letter-spacing:.1em;text-transform:uppercase;margin:14px 0 8px;color:var(--mint);font-family:"IBM Plex Mono",monospace;font-weight:500}
+.panel h2:first-child{margin-top:0}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+button,input{font:inherit}
+.chip{background:transparent;color:var(--ink);border:2px solid var(--ink);border-radius:999px;padding:5px 12px;cursor:pointer}
+.chip[aria-pressed="true"]{background:var(--ink);color:var(--bg)}
+input[type=text]{width:100%;padding:8px 10px;border:2px solid var(--ink);border-radius:8px;background:var(--bg);color:var(--ink);margin-bottom:8px}
+label.auto{display:flex;gap:8px;align-items:center;margin-top:14px;cursor:pointer}
+.go{width:100%;margin-top:14px;background:var(--hot);color:#fff;border:0;border-radius:10px;padding:12px;font-weight:700;font-size:18px;cursor:pointer}
+.help{font-size:14px;opacity:.85;margin:12px 0 0}
+.stage{position:relative;width:100%;max-width:420px;margin:0 auto}
+canvas{display:block;width:100%;height:auto;border-radius:14px;background:#222;touch-action:none}
+.cover{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:rgba(6,16,14,.72);border-radius:14px;color:#eef2e6}
+.cover[hidden]{display:none}
+.cover h2{font-size:32px;margin:0 0 8px;line-height:1.1}
+.cover p{margin:0 0 16px;max-width:30ch}
+.pad{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:8px;margin-top:10px}
+.pad button{min-height:56px;border-radius:12px;border:2px solid var(--ink);background:var(--card);color:var(--ink);font-weight:700;font-size:18px;touch-action:none;user-select:none;-webkit-user-select:none}
+.pad button.on{background:var(--ink);color:var(--bg)}
+button:focus-visible,input:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+@media(max-width:800px){.layout{grid-template-columns:1fr}.stage{order:-1}}
+</style>
+</head>
+<body>
+<main class="wrap">
+<h1>DriftSense <span>Rush</span></h1>
+<p class="sub">Pilot a supercar that can also fly. Pick a road, the weather and the time of day, type where you are going, then dodge traffic, rocks and birds to arrive.</p>
+<div class="layout">
+<aside class="panel">
+  <h2>Location</h2>
+  <div class="chips" data-g="loc"><button class="chip" data-v="highway" aria-pressed="true">Highway</button><button class="chip" data-v="mountain" aria-pressed="false">Mountain</button><button class="chip" data-v="country" aria-pressed="false">2-lane road</button></div>
+  <h2>Weather</h2>
+  <div class="chips" data-g="wx"><button class="chip" data-v="clear" aria-pressed="true">Clear</button><button class="chip" data-v="rain" aria-pressed="false">Rain</button><button class="chip" data-v="snow" aria-pressed="false">Snow</button><button class="chip" data-v="fog" aria-pressed="false">Fog</button></div>
+  <h2>Time of day</h2>
+  <div class="chips" data-g="tm"><button class="chip" data-v="day" aria-pressed="true">Day</button><button class="chip" data-v="sunset" aria-pressed="false">Sunset</button><button class="chip" data-v="night" aria-pressed="false">Night</button></div>
+  <h2>Destination</h2>
+  <input id="dest" type="text" value="Goa" maxlength="18" aria-label="Destination name">
+  <div class="chips" data-g="len"><button class="chip" data-v="60" aria-pressed="true">Short trip</button><button class="chip" data-v="110" aria-pressed="false">Medium</button><button class="chip" data-v="180" aria-pressed="false">Long</button></div>
+  <label class="auto"><input type="checkbox" id="auto"> DriftSense autopilot (the car steers itself)</label>
+  <button class="go" id="go" type="button">Start trip</button>
+  <p class="help">Steer with ← → or A D. Hold Space or ↑ to fly, which uses energy. While flying, road obstacles can’t hit you, but birds and drones can. Weather and time change live.</p>
+</aside>
+<div class="stage">
+  <canvas id="g" width="480" height="720" aria-label="Top-down driving game: a red supercar dodging obstacles on the road"></canvas>
+  <div class="cover" id="cover"><h2 id="ct">Ready to drive?</h2><p id="cp">Pick your settings, then start the trip.</p><button class="go" id="go2" type="button" style="width:auto;padding:12px 28px">Start trip</button></div>
+  <div class="pad"><button id="bl" type="button" aria-label="Steer left">◀ Left</button><button id="br" type="button" aria-label="Steer right">Right ▶</button><button id="bf" type="button" aria-label="Hold to fly">▲ Hold to fly</button></div>
+</div>
+</div>
+</main>
+<script>
+(function(){
+var cv=document.getElementById('g'),ctx=cv.getContext('2d'),W=480,H=720,CY=H-130;
+var ov=document.createElement('canvas');ov.width=W;ov.height=H;var oc=ov.getContext('2d');
+var $=function(i){return document.getElementById(i)};
+var reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+var LOC={
+ highway:{lanes:4,rw:340,amp:0,base:540,types:['car','car','truck','cone']},
+ mountain:{lanes:2,rw:250,amp:70,base:400,types:['car','rock','rock','oncoming']},
+ country:{lanes:2,rw:270,amp:22,base:460,types:['car','deer','barrier','oncoming']}};
+var GRIP={clear:9,rain:5.5,snow:2.6,fog:9};
+var COL=['#2b6cb0','#f6c23e','#e4e7eb','#3aa66f','#8e44ad','#222831'];
+var S={loc:'highway',wx:'clear',tm:'day',len:60,dest:'Goa',auto:false,mode:'menu'};
+var g,keys={l:0,r:0,f:0},parts=[];
+function R(a,b){return a+Math.random()*(b-a)}
+function cen(s){var a=LOC[S.loc].amp;return W/2+a*Math.sin(s*.0045)+a*.35*Math.sin(s*.013)}
+function cenY(y){return cen(g.wo+(H-y))}
+function reset(){g={wo:0,x:W/2,vx:0,speed:0,fly:0,energy:100,lock:false,lives:3,dist:0,prog:0,inv:0,shake:0,t:0,obs:[],deco:[],nsp:1,nd:0,autoFly:0}}
+function initParts(){parts=[];var n=S.wx==='rain'?170:S.wx==='snow'?110:0;for(var i=0;i<n;i++)parts.push({x:R(0,W),y:R(0,H),v:R(.7,1.3),p:R(0,6)})}
+function rr(x,y,w,h,r){ctx.beginPath();if(ctx.roundRect)ctx.roundRect(x,y,w,h,r);else ctx.rect(x,y,w,h)}
+reset();initParts();
+
+function spawn(){
+ var L=LOC[S.loc],lw=L.rw/L.lanes,o;
+ if(g.prog>.05&&Math.random()<.24){
+  var drone=Math.random()<.4;
+  o={k:drone?'drone':'bird',air:1,lx:R(-L.rw/2+20,L.rw/2-20),y:-60,w:drone?40:46,h:drone?40:30,v:L.base*.5,dx:R(-30,30)};
+ }else{
+  var k=L.types[(Math.random()*L.types.length)|0],lane=(Math.random()*L.lanes)|0,lx=(lane-(L.lanes-1)/2)*lw+R(-6,6),v=0,w=26,h=26;
+  if(k==='car'){w=44;h=80;v=L.base*.38;if(L.lanes===2)lx=lw/2}
+  if(k==='truck'){w=56;h=140;v=L.base*.3}
+  if(k==='oncoming'){w=44;h=80;v=-L.base*.55;lx=-lw/2}
+  if(k==='rock'){w=54;h=46}
+  if(k==='barrier'){w=Math.min(lw*.9,100);h=22}
+  if(k==='deer'){w=34;h=56}
+  o={k:k,air:0,lx:lx,y:-150,w:w,h:h,v:v,dx:0,c:COL[(Math.random()*COL.length)|0]};
+ }
+ g.obs.push(o);
+}
+function spawnDeco(){
+ var L=LOC[S.loc],side=Math.random()<.5?-1:1,off=L.rw/2+R(34,150),k;
+ if(S.loc==='mountain'){side=-1;k=Math.random()<.6?'pine':'rock'}
+ else k=Math.random()<.2&&S.loc==='highway'?'lamp':'tree';
+ if(k==='lamp')off=L.rw/2+18;
+ g.deco.push({k:k,lx:side*off,y:-40,s:R(.8,1.3)});
+}
+function autoDir(){
+ var L=LOC[S.loc],c=cenY(CY),lim=L.rw/2-24,fl=g.fly>.5||g.autoFly>0,best=-1e9,bx=g.x,bc=420,under=0;
+ g.obs.forEach(function(o){if(!o.air&&Math.abs(cenY(o.y)+o.lx-g.x)<o.w/2+26&&Math.abs(o.y-CY)<o.h/2+70)under=1});
+ for(var x=c-lim;x<=c+lim;x+=10){
+  var clear=420;
+  g.obs.forEach(function(o){if(!!o.air!==fl)return;var ox=cenY(o.y)+o.lx;if(Math.abs(ox-x)<o.w/2+28){var d=CY-(o.y+o.h/2);if(d>-40&&d<clear)clear=d}});
+  var sc=Math.min(clear,320)-Math.abs(x-g.x)*.35;
+  if(sc>best){best=sc;bx=x;bc=clear}
+ }
+ if(!fl&&bc<120&&g.energy>35)g.autoFly=1.1;
+ if(under&&g.fly>.3)g.autoFly=Math.max(g.autoFly,.25);
+ return Math.max(-1,Math.min(1,(bx-g.x)/30));
+}
+function hit(){
+ g.lives--;g.inv=1.6;g.shake=.35;
+ if(g.lives<=0)finish(false);
+}
+function finish(win){
+ S.mode=win?'win':'over';
+ $('ct').textContent=win?'Arrived in '+S.dest+'!':'Crashed on the way to '+S.dest;
+ $('cp').textContent=win?'Shields left: '+Math.max(g.lives,0)+'. Try a different road or worse weather.':'You got '+Math.round(g.prog*100)+'% of the way there. Try autopilot or fly over the traffic.';
+ $('go2').textContent='Drive again';$('cover').hidden=false;
+}
+function start(){
+ reset();g.speed=LOC[S.loc].base*.6;S.mode='play';$('cover').hidden=true;
+}
+function update(dt){
+ var L=LOC[S.loc],play=S.mode==='play',menu=S.mode==='menu',live=play||menu;
+ g.t+=dt;
+ if(live){var tgt=L.base*(1+.3*g.prog)*(S.wx==='snow'?.88:1)*(menu?.6:1);g.speed+=(tgt-g.speed)*Math.min(1,dt*2)}
+ else g.speed*=Math.pow(.2,dt);
+ if(menu&&reduce)g.speed=0;
+ g.wo+=g.speed*dt;
+ if(play){g.dist+=g.speed*dt*.04;g.prog=Math.min(1,g.dist/(S.len*L.base*.04*1.12));if(g.prog>=1)finish(true)}
+ if(live){
+  g.nsp-=dt;if(g.nsp<=0){spawn();g.nsp=Math.max(.45,1-.5*g.prog)*R(.8,1.2)}
+  g.nd+=g.speed*dt;if(g.nd>85){g.nd=0;spawnDeco()}
+ }
+ var auto=S.auto||menu,dir=auto?autoDir():(keys.r-keys.l);
+ g.autoFly=Math.max(0,g.autoFly-dt);
+ var wantFly=auto?g.autoFly>0:keys.f;
+ if(g.lock&&g.energy>25)g.lock=false;
+ if(g.energy<=0){g.lock=true}
+ if(g.lock)wantFly=0;
+ g.fly+=((wantFly?1:0)-g.fly)*Math.min(1,dt*4);
+ g.energy=Math.max(0,Math.min(100,g.energy+(wantFly?-24:13)*dt));
+ g.vx+=(dir*320-g.vx)*Math.min(1,dt*GRIP[S.wx]);
+ g.x+=g.vx*dt;
+ var c=cenY(CY)*(1-g.fly)+W/2*g.fly,lim=(L.rw/2-18)+g.fly*((W/2-40)-(L.rw/2-18));
+ if(g.x<c-lim){g.x=c-lim;g.vx=0}if(g.x>c+lim){g.x=c+lim;g.vx=0}
+ g.inv=Math.max(0,g.inv-dt);g.shake=Math.max(0,g.shake-dt);
+ g.obs.forEach(function(o){
+  o.y+=(g.speed-o.v)*dt;o.lx+=o.dx*dt;
+  if(play&&g.inv<=0&&!o.gone){
+   var rel=o.air?g.fly>.55:g.fly<.35;
+   if(rel&&Math.abs(cenY(o.y)+o.lx-g.x)<o.w/2+13&&Math.abs(o.y-CY)<o.h/2+30){o.gone=1;hit()}
+  }
+ });
+ g.obs=g.obs.filter(function(o){return o.y<H+180&&!o.gone});
+ g.deco.forEach(function(d){d.y+=g.speed*dt});
+ g.deco=g.deco.filter(function(d){return d.y<H+60});
+ parts.forEach(function(p){
+  if(S.wx==='rain'){p.y+=(900*p.v+g.speed*.3)*dt;p.x-=60*dt}else{p.y+=(70*p.v+g.speed*.35)*dt;p.x+=Math.sin(g.t*1.5+p.p)*26*dt}
+  if(p.y>H){p.y=-10;p.x=R(0,W)}if(p.x<0)p.x=W;if(p.x>W)p.x=0;
+ });
+}
+function palette(){
+ var sn=S.wx==='snow',rn=S.wx==='rain',m=S.loc==='mountain';
+ return{ground:sn?(m?'#c9d3d9':'#e3ebf0'):(m?'#8a7966':(S.loc==='country'?'#5f9a45':'#4c8a3f')),road:sn?'#7a8087':(rn?'#2f343b':(m?'#4a4a4e':'#40454d'))};
+}
+function drawWorld(){
+ var L=LOC[S.loc],P=palette(),hw=L.rw/2;
+ ctx.fillStyle=P.ground;ctx.fillRect(0,0,W,H);
+ for(var y=0;y<H;y+=4){
+  var s=g.wo+(H-y),c=cen(s);
+  if(S.loc==='mountain'){
+   ctx.fillStyle=S.wx==='snow'?'#aeb8bf':'#6c6052';ctx.fillRect(0,y,c-hw-12,4);
+   ctx.fillStyle='#252a31';ctx.fillRect(c+hw+10,y,W,4);
+   ctx.fillStyle='#cfd3d6';ctx.fillRect(c+hw+4,y,6,4);
+  }
+  ctx.fillStyle=P.road;ctx.fillRect(c-hw,y,L.rw,4);
+  ctx.fillStyle='#e8e8e8';ctx.fillRect(c-hw+3,y,3,4);ctx.fillRect(c+hw-6,y,3,4);
+  if(((s/36)|0)%2===0){
+   ctx.fillStyle=L.lanes===2?'#f2c230':'#e8e8e8';
+   for(var k=1;k<L.lanes;k++)ctx.fillRect(c-hw+k*L.rw/L.lanes-1.5,y,3,4);
+  }
+ }
+}
+function drawDeco(d){
+ var x=cenY(d.y)+d.lx,sn=S.wx==='snow';
+ ctx.save();ctx.translate(x,d.y);ctx.scale(d.s,d.s);
+ if(d.k==='tree'){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.arc(5,6,18,0,7);ctx.fill();ctx.fillStyle='#2f6b2f';ctx.beginPath();ctx.arc(0,0,18,0,7);ctx.fill();ctx.fillStyle=sn?'#f4fbff':'#3d8a3d';ctx.beginPath();ctx.arc(-4,-4,10,0,7);ctx.fill()}
+ if(d.k==='pine'){ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.arc(5,6,16,0,7);ctx.fill();ctx.fillStyle='#244d2c';ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(16,14);ctx.lineTo(-16,14);ctx.fill();ctx.fillStyle=sn?'#f4fbff':'#2f6b3a';ctx.beginPath();ctx.moveTo(0,-20);ctx.lineTo(8,0);ctx.lineTo(-8,0);ctx.fill()}
+ if(d.k==='rock'){ctx.fillStyle='#4e4a44';ctx.beginPath();ctx.ellipse(0,0,20,15,.4,0,7);ctx.fill();ctx.fillStyle=sn?'#f4fbff':'#6a655d';ctx.beginPath();ctx.ellipse(-3,-3,11,7,.4,0,7);ctx.fill()}
+ if(d.k==='lamp'){ctx.fillStyle='#8b9299';ctx.fillRect(-2,-2,4,22);ctx.fillStyle=S.tm==='night'?'#ffe9a8':'#c9ced3';ctx.beginPath();ctx.arc(0,-4,7,0,7);ctx.fill()}
+ ctx.restore();
+}
+function drawObs(o){
+ var x=cenY(o.y)+o.lx,w=o.w,h=o.h,up=o.v>=0;
+ ctx.save();ctx.translate(x,o.y);
+ if(o.air){ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(10,32,w/2,h/3,0,0,7);ctx.fill();
+  if(o.k==='bird'){var f=Math.sin(g.t*14+o.lx)*8;ctx.strokeStyle='#202428';ctx.lineWidth=5;ctx.lineCap='round';ctx.beginPath();ctx.moveTo(-23,-f);ctx.quadraticCurveTo(-10,8,0,6);ctx.quadraticCurveTo(10,8,23,-f);ctx.stroke();ctx.fillStyle='#202428';ctx.beginPath();ctx.arc(0,8,6,0,7);ctx.fill()}
+  else{ctx.strokeStyle='#30363d';ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(-18,-18);ctx.lineTo(18,18);ctx.moveTo(18,-18);ctx.lineTo(-18,18);ctx.stroke();ctx.fillStyle='#4a525a';ctx.beginPath();ctx.arc(0,0,9,0,7);ctx.fill();ctx.fillStyle=Math.sin(g.t*10)>0?'#ff4040':'#661111';ctx.beginPath();ctx.arc(0,0,3,0,7);ctx.fill();ctx.fillStyle='#8a929a';[[-18,-18],[18,-18],[-18,18],[18,18]].forEach(function(p){ctx.beginPath();ctx.arc(p[0],p[1],7,0,7);ctx.fill()})}
+ }else if(o.k==='car'||o.k==='oncoming'||o.k==='truck'){
+  ctx.fillStyle='rgba(0,0,0,.28)';rr(-w/2+3,-h/2+4,w,h,8);ctx.fill();
+  ctx.fillStyle=o.k==='truck'?'#d9dde2':o.c;rr(-w/2,-h/2,w,h,o.k==='truck'?4:10);ctx.fill();
+  var cab=o.k==='truck'?36:h;
+  if(o.k==='truck'){ctx.fillStyle=o.c;rr(-w/2,up?-h/2:h/2-cab,w,cab,6);ctx.fill()}
+  ctx.fillStyle='rgba(12,26,34,.85)';rr(-w/2+6,(up?-h/2+8:h/2-cab+8)+(o.k==='truck'?0:10),w-12,o.k==='truck'?14:20,4);ctx.fill();
+  ctx.fillStyle='#ffe9a8';var fy=up?-h/2:h/2-3;ctx.fillRect(-w/2+4,fy,8,3);ctx.fillRect(w/2-12,fy,8,3);
+  ctx.fillStyle='#ff4646';var ry=up?h/2-3:-h/2;ctx.fillRect(-w/2+4,ry,8,3);ctx.fillRect(w/2-12,ry,8,3);
+ }else if(o.k==='cone'){ctx.fillStyle='#ff7a1a';ctx.beginPath();ctx.moveTo(0,-14);ctx.lineTo(13,13);ctx.lineTo(-13,13);ctx.fill();ctx.fillStyle='#fff';ctx.fillRect(-7,0,14,4)}
+ else if(o.k==='rock'){ctx.fillStyle='rgba(0,0,0,.3)';ctx.beginPath();ctx.ellipse(5,6,28,22,0,0,7);ctx.fill();ctx.fillStyle='#5b5750';ctx.beginPath();ctx.ellipse(0,0,27,22,.3,0,7);ctx.fill();ctx.fillStyle='#807a70';ctx.beginPath();ctx.ellipse(-5,-5,14,10,.3,0,7);ctx.fill()}
+ else if(o.k==='barrier'){ctx.fillStyle='#fff';rr(-w/2,-11,w,22,3);ctx.fill();ctx.fillStyle='#e63946';for(var i=-w/2;i<w/2-10;i+=22)ctx.fillRect(i,-11,11,22)}
+ else if(o.k==='deer'){ctx.fillStyle='#8a5a33';ctx.beginPath();ctx.ellipse(0,6,13,22,0,0,7);ctx.fill();ctx.beginPath();ctx.arc(0,-18,8,0,7);ctx.fill();ctx.strokeStyle='#5a3a1f';ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(-5,-24);ctx.lineTo(-12,-34);ctx.moveTo(5,-24);ctx.lineTo(12,-34);ctx.stroke()}
+ ctx.restore();
+}
+function drawCar(){
+ var f=g.fly,sc=1+f*.35;
+ if(g.inv>0&&((g.t*12)|0)%2===0)return;
+ ctx.save();
+ ctx.fillStyle='rgba(0,0,0,'+(.35-.2*f)+')';ctx.beginPath();ctx.ellipse(g.x+f*26,CY+f*34,20*sc,40*sc,0,0,7);ctx.fill();
+ ctx.translate(g.x,CY-f*10);ctx.scale(sc,sc);ctx.rotate(g.vx/2400);
+ if(f>.05){ctx.fillStyle='#c9ced6';[-1,1].forEach(function(s){ctx.beginPath();ctx.moveTo(s*17,-4);ctx.lineTo(s*(17+38*f),16);ctx.lineTo(s*(17+34*f),26);ctx.lineTo(s*17,18);ctx.fill()});
+  var fl=10+Math.random()*10;ctx.fillStyle='#ffb347';[-8,8].forEach(function(x){ctx.beginPath();ctx.ellipse(x,44+fl*f/2,4,fl*f,0,0,7);ctx.fill()})}
+ ctx.fillStyle='#0b0b0d';ctx.fillRect(-24,-26,7,16);ctx.fillRect(17,-26,7,16);ctx.fillRect(-24,16,7,18);ctx.fillRect(17,16,7,18);
+ ctx.fillStyle='#e8392f';ctx.beginPath();ctx.moveTo(0,-41);ctx.bezierCurveTo(14,-39,18,-22,18,-6);ctx.lineTo(19,22);ctx.bezierCurveTo(19,34,10,40,0,40);ctx.bezierCurveTo(-10,40,-19,34,-19,22);ctx.lineTo(-18,-6);ctx.bezierCurveTo(-18,-22,-14,-39,0,-41);ctx.fill();
+ ctx.fillStyle='#fff';ctx.fillRect(-2,-40,4,22);
+ ctx.fillStyle='#10202a';ctx.beginPath();ctx.moveTo(-11,-6);ctx.quadraticCurveTo(0,-18,11,-6);ctx.lineTo(9,9);ctx.lineTo(-9,9);ctx.fill();
+ ctx.fillStyle='#b32018';ctx.fillRect(-20,32,40,6);
+ ctx.fillStyle='#fff6c8';ctx.fillRect(-13,-37,7,3);ctx.fillRect(6,-37,7,3);
+ ctx.restore();
+}
+function overlays(){
+ var P;
+ if(S.wx==='rain'){ctx.fillStyle='rgba(20,30,50,.2)';ctx.fillRect(0,0,W,H)}
+ if(S.tm==='sunset'){ctx.fillStyle='rgba(255,110,40,.24)';ctx.fillRect(0,0,W,H)}
+ if(S.tm==='night'){
+  oc.globalCompositeOperation='source-over';oc.clearRect(0,0,W,H);oc.fillStyle='rgba(4,8,30,.8)';oc.fillRect(0,0,W,H);
+  oc.globalCompositeOperation='destination-out';
+  var gr=oc.createLinearGradient(0,CY-30,0,CY-360);gr.addColorStop(0,'rgba(0,0,0,.95)');gr.addColorStop(1,'rgba(0,0,0,0)');
+  oc.fillStyle=gr;oc.beginPath();oc.moveTo(g.x-14,CY-30);oc.lineTo(g.x-110,CY-360);oc.lineTo(g.x+110,CY-360);oc.lineTo(g.x+14,CY-30);oc.fill();
+  var rg=oc.createRadialGradient(g.x,CY,5,g.x,CY,90);rg.addColorStop(0,'rgba(0,0,0,.9)');rg.addColorStop(1,'rgba(0,0,0,0)');oc.fillStyle=rg;oc.fillRect(g.x-90,CY-90,180,180);
+  g.deco.forEach(function(d){if(d.k!=='lamp')return;var lx=cenY(d.y)+d.lx,lg=oc.createRadialGradient(lx,d.y,3,lx,d.y,100);lg.addColorStop(0,'rgba(0,0,0,.85)');lg.addColorStop(1,'rgba(0,0,0,0)');oc.fillStyle=lg;oc.fillRect(lx-100,d.y-100,200,200)});
+  oc.globalCompositeOperation='source-over';ctx.drawImage(ov,0,0);
+ }
+ if(S.wx==='fog'){var fg=ctx.createLinearGradient(0,0,0,H);fg.addColorStop(0,'rgba(214,222,228,.96)');fg.addColorStop(.7,'rgba(214,222,228,.45)');fg.addColorStop(1,'rgba(214,222,228,.1)');ctx.fillStyle=fg;ctx.fillRect(0,0,W,H)}
+}
+function drawParts(){
+ if(S.wx==='rain'){ctx.strokeStyle='rgba(200,220,255,.55)';ctx.lineWidth=1.5;ctx.beginPath();parts.forEach(function(p){ctx.moveTo(p.x,p.y);ctx.lineTo(p.x+3,p.y-16*p.v)});ctx.stroke()}
+ if(S.wx==='snow'){ctx.fillStyle='rgba(255,255,255,.9)';parts.forEach(function(p){ctx.beginPath();ctx.arc(p.x,p.y,2.2*p.v,0,7);ctx.fill()})}
+}
+function hud(){
+ ctx.fillStyle='rgba(0,0,0,.55)';rr(10,10,W-20,50,10);ctx.fill();
+ ctx.font='700 15px system-ui,sans-serif';ctx.textBaseline='middle';
+ ctx.fillStyle='#eef2e6';ctx.textAlign='left';ctx.fillText('Start',22,26);
+ ctx.textAlign='right';ctx.fillText(S.dest,W-22,26);
+ ctx.textAlign='center';ctx.fillText(Math.round(g.prog*100)+'%',W/2,26);
+ ctx.fillStyle='rgba(255,255,255,.25)';rr(22,42,W-44,8,4);ctx.fill();
+ ctx.fillStyle='#6fcfae';rr(22,42,Math.max(8,(W-44)*g.prog),8,4);ctx.fill();
+ ctx.fillStyle='#e39a4d';ctx.beginPath();ctx.arc(22+(W-44)*g.prog,46,7,0,7);ctx.fill();
+ ctx.textAlign='left';ctx.font='700 22px system-ui,sans-serif';ctx.fillStyle='#ff5a5a';
+ var h='';for(var i=0;i<Math.max(g.lives,0);i++)h+='♥ ';ctx.fillText(h,16,H-72);
+ ctx.font='700 14px system-ui,sans-serif';ctx.fillStyle='#fff';ctx.fillText(Math.round(g.speed*.45)+' km/h',16,H-46);
+ ctx.textAlign='right';ctx.fillText(g.lock?'RECHARGING':(g.fly>.5?'FLYING':'FLY ENERGY'),W-16,H-72);
+ ctx.fillStyle='rgba(255,255,255,.25)';rr(W-136,H-60,120,10,5);ctx.fill();
+ ctx.fillStyle=g.lock?'#ff5a5a':'#6fcfae';rr(W-136,H-60,Math.max(2,120*g.energy/100),10,5);ctx.fill();
+ if(S.auto&&S.mode==='play'){ctx.textAlign='center';ctx.fillStyle='#6fcfae';ctx.fillText('AUTOPILOT ON',W/2,H-18)}
+}
+function draw(){
+ ctx.save();
+ if(g.shake>0)ctx.translate(R(-5,5)*g.shake*3,R(-5,5)*g.shake*3);
+ drawWorld();
+ g.deco.forEach(drawDeco);
+ g.obs.filter(function(o){return!o.air}).forEach(drawObs);
+ drawCar();
+ g.obs.filter(function(o){return o.air}).forEach(drawObs);
+ drawParts();
+ ctx.restore();
+ overlays();hud();
+}
+var last=0;
+function loop(t){var dt=Math.min(.05,(t-last)/1000||0);last=t;update(dt);draw();requestAnimationFrame(loop)}
+requestAnimationFrame(loop);
+
+/* controls */
+document.querySelectorAll('.chips').forEach(function(box){
+ box.addEventListener('click',function(e){
+  var b=e.target.closest('.chip');if(!b)return;
+  box.querySelectorAll('.chip').forEach(function(x){x.setAttribute('aria-pressed',x===b?'true':'false')});
+  var k=box.dataset.g,v=b.dataset.v;
+  if(k==='len')S.len=+v;else S[k]=v;
+  if(k==='loc'){g.obs=[];g.deco=[]}
+  if(k==='wx')initParts();
+ });
+});
+$('dest').addEventListener('input',function(){S.dest=this.value.trim()||'your destination'});
+$('auto').addEventListener('change',function(){S.auto=this.checked});
+$('go').addEventListener('click',start);$('go2').addEventListener('click',start);
+var KM={ArrowLeft:'l',a:'l',A:'l',ArrowRight:'r',d:'r',D:'r',' ':'f',ArrowUp:'f',w:'f',W:'f'};
+addEventListener('keydown',function(e){if(e.target.tagName==='INPUT'||e.target.tagName==='BUTTON')return;var k=KM[e.key];if(k){keys[k]=1;e.preventDefault()}});
+addEventListener('keyup',function(e){var k=KM[e.key];if(k)keys[k]=0});
+[['bl','l'],['br','r'],['bf','f']].forEach(function(p){
+ var b=$(p[0]);
+ function on(e){e.preventDefault();keys[p[1]]=1;b.classList.add('on')}
+ function off(){keys[p[1]]=0;b.classList.remove('on')}
+ b.addEventListener('pointerdown',on);b.addEventListener('pointerup',off);b.addEventListener('pointerleave',off);b.addEventListener('pointercancel',off);b.addEventListener('contextmenu',function(e){e.preventDefault()});
+});
+})();
+</script>
+</body>
+</html>
